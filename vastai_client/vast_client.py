@@ -12,7 +12,7 @@ from dacite import from_dict
 
 import requests
 from loguru import logger
-from vastai_client.models import Instance, Machine, QueryType
+from vastai_client.models import Contract, Instance, Machine, QueryType
 from vastai_client.vast_utils import parse_env, parse_query, parse_vast_url
 
 try:
@@ -218,7 +218,7 @@ class VastClient:
         """
         field_alias = {
             'cuda_vers': 'cuda_max_good',
-            'reliability': 'reliability2',
+            'reliability': 'reliability',
             'dlperf_usd': 'dlperf_per_dphtotal',
             'dph': 'dph_total',
             'flops_usd': 'flops_per_dphtotal',
@@ -256,10 +256,11 @@ class VastClient:
             logger.error('Error: ', e)
             raise e
         url = self.apiurl('/bundles', {'q': query})
+        #print (query)
         r = requests.get(url, timeout=10)
         r.raise_for_status()
         rows = r.json()['offers']
-        print (r.json())
+        # print (r.json())
         return [from_dict(data_class=Machine, data=row) for row in rows]
 
     def get_instances(self) -> list[Instance]:
@@ -268,7 +269,7 @@ class VastClient:
         r = requests.get(req_url, timeout=10)
         r.raise_for_status()
         rows = r.json()['instances']
-        print (r.json())
+        # print (r.json())
         return [from_dict(data_class=Instance, data=row) for row in rows]
 
     def ssh_url(self, instance_id: int) -> str | None:
@@ -551,7 +552,7 @@ class VastClient:
         create_from: str | None = None,
         force: bool | None = None,
         disk: float = 10,
-    ) -> str | None:
+    ) -> Contract:
         """Creates a new instance.
 
         Args:
@@ -599,6 +600,26 @@ class VastClient:
         if ssh:
             runtype = 'ssh_direct ssh_proxy' if direct else 'ssh_proxy'
         url = self.apiurl('/asks/{id}/'.format(id=id))
+        print ("\n")
+        print ({
+                'client_id': 'me',
+                'image': image,
+                'args': args,
+                'env': parse_env(env),
+                'price': price,
+                'disk': disk,
+                'label': label,
+                'onstart': onstart_cmd,
+                'runtype': runtype,
+                'image_login': login,
+                'python_utf8': python_utf8,
+                'lang_utf8': lang_utf8,
+                'use_jupyter_lab': jupyter_lab,
+                'jupyter_dir': jupyter_dir,
+                'create_from': create_from,
+                'force': force,
+            })
+        print ("\n")
         r = requests.put(
             url,
             json={
@@ -624,6 +645,10 @@ class VastClient:
         r.raise_for_status()
         logger.info('Started. {}'.format(r.json()))
 
+        rows = r.json()
+        # print (r.json())
+        # return [from_dict(data_class=Instance, data=row) for row in rows]
+        print (f"rows:++++++======={rows}")
         return str(r.json())
 
     def change_bid(self, id: int, price: float) -> None:
